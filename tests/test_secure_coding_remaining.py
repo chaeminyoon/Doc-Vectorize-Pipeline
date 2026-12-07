@@ -186,7 +186,10 @@ def test_onprem_env_example_enables_image_extraction_and_uses_directory_metadata
 
 
 def test_bundle_onprem_env_example_matches_onprem_defaults():
-    env_text = Path("bundle/SFR-003/.env.onprem.example").read_text(encoding="utf-8")
+    bundle_env = Path("bundle/SFR-003/.env.onprem.example")
+    if not bundle_env.is_file():
+        pytest.skip("Optional gitignored air-gapped bundle/SFR-003/.env.onprem.example not present")
+    env_text = bundle_env.read_text(encoding="utf-8")
 
     assert "DATA_DIRS=/app/data" in env_text
     assert "METADATA_DOC_LIST=/app/metadata" in env_text

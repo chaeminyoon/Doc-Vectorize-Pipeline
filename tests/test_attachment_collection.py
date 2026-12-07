@@ -32,7 +32,7 @@ def test_find_pdf_attachments_keeps_pdfs_and_only_non_duplicated_hwp_variants(tm
     assert all(item.file_name != source_odt.name for item in attachments)
 
 
-def test_find_pdf_attachments_keeps_hwp_when_pdf_exists_without_matching_odt(tmp_path):
+def test_find_pdf_attachments_deduplicates_hwp_and_hwpx_when_matching_pdf_exists(tmp_path):
     attachments_dir = tmp_path / "DCT0002" / "attachments"
     attachments_dir.mkdir(parents=True)
 
@@ -52,7 +52,5 @@ def test_find_pdf_attachments_keeps_hwp_when_pdf_exists_without_matching_odt(tmp
     assert [item.file_name for item in attachments] == [
         "000_main.pdf",
         "010_scan.pdf",
-        "010_scan.hwp",
         "011_notice.pdf",
-        "011_notice.hwpx",
     ]

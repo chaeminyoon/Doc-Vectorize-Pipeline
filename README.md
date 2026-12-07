@@ -8,7 +8,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Embedding](https://img.shields.io/badge/Embedding-BGE--M3%20(1024d)-orange)
 ![Docker](https://img.shields.io/badge/Docker-air--gapped%20deploy-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-75%20passed-brightgreen)
+[![CI](https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml)
 
 A document data pipeline for **air-gapped environments** that parses, chunks, and embeds
 Korean government records (ODT) into PostgreSQL + pgvector, providing semantic search
@@ -180,7 +180,7 @@ erDiagram
 | Storage | PostgreSQL 16 + pgvector (IVFFlat), SQLAlchemy ORM |
 | Config | pydantic-settings (validated environment variables) |
 | Deployment | Docker, docker-compose, offline image bundling (PowerShell) |
-| Testing | pytest (9 modules, ~60 cases for the permit field extractor) |
+| Testing | pytest (9 test modules covering extraction, security, mirroring, and schema) |
 
 ## Project Layout
 
@@ -326,7 +326,7 @@ For Docker-based operation and air-gapped deployment, see [HOW_TO_RUN.md](HOW_TO
 pytest tests/
 ```
 
-- ~60 cases covering permit-field extraction patterns and false-positive rejection
+- **9 test modules** covering permit-field extraction patterns and false-positive rejection
 - Secure coding (path validation, masking, model whitelist)
 - Mirror table management policy (existing link table never touched)
 - Drafter-name extraction filters, HWP image extraction, metadata-loader schema compatibility

@@ -6,7 +6,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Embedding](https://img.shields.io/badge/Embedding-BGE--M3%20(1024d)-orange)
 ![Docker](https://img.shields.io/badge/Docker-air--gapped%20deploy-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-75%20passed-brightgreen)
+[![CI](https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml)
 
 행정 공문서(ODT)를 파싱·청킹·임베딩하여 PostgreSQL + pgvector에 적재하고,
 의미 기반 검색(semantic search)과 규칙 기반 구조화 필드 추출을 제공하는
@@ -155,7 +155,7 @@ erDiagram
 | 저장소 | PostgreSQL 16 + pgvector (IVFFlat), SQLAlchemy ORM |
 | 설정 | pydantic-settings (환경변수 검증) |
 | 배포 | Docker, docker-compose, 오프라인 이미지 번들링 (PowerShell) |
-| 테스트 | pytest (9개 모듈, 허가필드 추출기 ~60 케이스) |
+| 테스트 | pytest (허가필드 추출·보안·미러·스키마 9개 테스트 모듈) |
 
 ## 프로젝트 구조
 
@@ -270,7 +270,7 @@ Docker 기반 운영·폐쇄망 배포 절차는 [HOW_TO_RUN.md](HOW_TO_RUN.md),
 pytest tests/
 ```
 
-- 허가필드 추출기 패턴/오탐 방지 ~60 케이스
+- 허가필드 추출기 패턴/오탐 방지 검증 (9개 테스트 모듈 전체 포함)
 - 시큐어 코딩 (경로 검증, 마스킹, 모델 화이트리스트)
 - 미러 테이블 관리 정책 (기존 연계 테이블 미접촉 보장)
 - 기안자명 추출 필터, HWP 이미지 추출, 메타데이터 로더 스키마 호환성

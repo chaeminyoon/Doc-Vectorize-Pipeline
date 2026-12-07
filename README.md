@@ -2,90 +2,36 @@
   <a href="README.md">English</a> | <a href="README.ko.md">한국어</a>
 </p>
 
-# Document-to-Vector Search Pipeline for Korean Government Records (ODT → pgvector)
+<h1 align="center">Document-to-Vector Search Pipeline (ODT → pgvector)</h1>
 
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
-![Embedding](https://img.shields.io/badge/Embedding-BGE--M3%20(1024d)-orange)
-![Docker](https://img.shields.io/badge/Docker-air--gapped%20deploy-2496ED?logo=docker&logoColor=white)
-[![CI](https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml)
+<p align="center">Air-gapped document ingestion, Korean-aware chunking, BGE-M3 pgvector indexing, and rule-based structured extraction for government permit records.</p>
 
-A document data pipeline for **air-gapped environments** that parses, chunks, and embeds
-Korean government records (ODT) into PostgreSQL + pgvector, providing semantic search
-and rule-based structured field extraction.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16 + pgvector">
+  <img src="https://img.shields.io/badge/Embedding-BGE--M3%20(1024d)-orange" alt="BGE-M3 1024d">
+  <img src="https://img.shields.io/badge/Docker-air--gapped%20deploy-2496ED?logo=docker&logoColor=white" alt="Air-gapped Docker">
+  <a href="https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml"><img src="https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+</p>
 
-> Built to construct a training dataset from ~14 years (2013–2026) of public-water
-> occupancy/use permit records.
+Built to index ~14 years (2013–2026) of Korean coastal and marine land-use permit records (`공유수면 점용·사용 허가`) for air-gapped semantic search and structured SQL analytics.
 
-## Demo Results
+## Demo Preview
 
-Everything below was captured from real runs against the [three fictional demo documents](demo_data/)
-included in this repository (with PDF/HWP attachments). All organizations, companies,
-places, and person names in the demo documents are fictional; terminal captures show
-Korean output since the pipeline processes Korean records.
+Captured from real runs against the three fictional demo ODT documents (with PDF and HWP attachments) bundled in [`demo_data/`](demo_data/). Terminal output appears in Korean because the pipeline processes Korean records.
 
-**① Ingestion** — ODT parsing → chunking (tables kept whole) → BGE-M3 embedding → pgvector
+**Ingestion**: ODT parsing -> table-preserving chunking -> BGE-M3 `1024d` embedding -> pgvector upsert
 
 ![pipeline run](docs/images/en/pipeline-run.svg)
 
-**② Search** — vector search by default; automatically switches to hybrid search when a
-company/organization name is detected in the query
+**Search**: Cosine vector search by default; switches automatically to vector + keyword hybrid search when an organization or company name is detected
 
 ![semantic search](docs/images/en/hybrid-search.svg)
 
-**③ Permit field extraction** — nine fields extracted from body text and tables by rules,
-stored with a confidence score
+Full 7-step terminal captures (permit extraction, HWP `BinData` image extraction, 4-table row inspection, and SHA-256 incremental skip): **[docs/DEMO.md](docs/DEMO.md)**
 
-![permit extraction](docs/images/en/permit-extraction.svg)
-
-**④ Attachment collection + HWP embedded image extraction** — images pulled from the
-`BinData` streams of attached HWP (OLE) files
-
-![hwp image extraction](docs/images/en/hwp-image-extraction.svg)
-
-**⑤ Output tables** — documents, chunks, attachments, and permit extractions land in
-four tables
-
-![db tables](docs/images/en/db-tables.svg)
-
-**⑥ What actually lands in each table** — `documents` rows merge parsed values with
-spreadsheet metadata; `document_chunks` stores the chunk text alongside its
-1024-dimension pgvector embedding
-
-![table rows](docs/images/en/table-rows.svg)
-
-**⑦ Incremental ingestion** — on re-runs, unchanged documents are skipped by hash;
-only modified documents are re-ingested
-
-![incremental update](docs/images/en/incremental-update.svg)
-
-## Features
-
-- **ODT parsing** — lxml-based `content.xml` parsing; tables converted to Markdown to
-  preserve structure; drafter/department/approval-date auto-extraction
-- **Korean-aware semantic chunking** — splits preferentially on Korean sentence endings
-  (`다.`, `니다.`); tables are never split and stay as single chunks
-- **BGE-M3 embeddings** — 1024-dimension dense vectors, offline local model loading,
-  thread-safe lazy initialization
-- **pgvector storage + hybrid search** — IVFFlat cosine index; automatically switches to
-  vector+keyword hybrid search when an organization/company name is detected in the query
-- **Rule-based permit field extraction** — pulls nine fields (issuing authority, permittee,
-  location, area, purpose, permit period, fee, etc.) from body text and tables into a
-  dedicated table, with a confidence score
-- **Attachment collection** — collects sibling PDF/HWP files next to each ODT into the
-  `attachments` table, identifying the main-body PDF (`is_main_pdf`) and attachment
-  order (`file_order`)
-- **HWP embedded image extraction** — binary-parses the `BinData` streams of attached HWP
-  (OLE compound) files and extracts embedded images to a separate directory
-  (magic-byte validation, deflate decompression, size-limit guards)
-- **Incremental updates** — SHA-256 file-hash comparison so only changed documents are
-  reprocessed
-- **Mirror synchronization** — copies results to a plain PostgreSQL server without
-  pgvector (embeddings stored as `double precision[]` arrays)
-- **Air-gapped deployment** — Docker image bundling scripts for servers with no internet
-  and no pip
-
-## Architecture
+## Architecture & Data Model
 
 ```mermaid
 flowchart TD
@@ -95,7 +41,7 @@ flowchart TD
     B --> D["find_odt_files()<br/>scan year directories"]
     D --> E["ThreadPoolExecutor<br/>per-file parallelism"]
 
-    E --> F["ODTParser.parse()<br/>body/tables/attachments/drafter/date<br/>+ SHA-256 file hash"]
+    E --> F["ODTParser.parse()<br/>body/tables/attachments/case officer/date<br/>+ SHA-256 file hash"]
     F --> G{"IncrementalUpdater<br/>hash changed?"}
     G -->|No| H["skip"]
     G -->|Yes| I["SemanticDocumentChunker<br/>Korean chunking (tables kept whole)"]
@@ -109,25 +55,10 @@ flowchart TD
     L --> M[("PostgreSQL + pgvector<br/>documents / document_chunks<br/>attachments / permit_extractions")]
 
     M -->|sync-to-mirror| N["MirrorRepository"]
-    N --> O[("plain PostgreSQL (Server B)<br/>embedding = double precision[]<br/>permit → upsert into existing link table")]
+    N --> O[("plain PostgreSQL (Server B)<br/>embedding = double precision[]<br/>permit -> upsert into existing link table")]
 ```
 
-### Search flow
-
-```mermaid
-flowchart LR
-    A["search query"] --> B["embed_query()<br/>with instruction prefix"]
-    B --> C{"proper-noun keyword detected?<br/>(particle stripping + suffix match)"}
-    C -->|yes| D["hybrid_search<br/>vector similarity × w + keyword match × (1-w)"]
-    C -->|no| E["similarity_search<br/>cosine similarity (IVFFlat)"]
-    D --> F["chunks + document metadata"]
-    E --> F
-```
-
-## Data Model
-
-Each document decomposes into **chunks (N), attachments (N), and one permit extraction (1)**
-across four tables.
+Each document decomposes across four normalized tables so semantic vector matches and SQL permit filters join on `doc_id`:
 
 ```mermaid
 erDiagram
@@ -169,164 +100,72 @@ erDiagram
     }
 ```
 
-## Tech Stack
+## Pipeline & Design Decisions
 
-| Area | Technology |
-|---|---|
-| Language | Python 3.11+ |
-| Parsing | lxml (security-hardened XML parser), olefile (HWP binary) |
-| Chunking | LangChain RecursiveCharacterTextSplitter (self-contained fallback if absent) |
-| Embedding | BGE-M3 (FlagEmbedding / sentence-transformers) |
-| Storage | PostgreSQL 16 + pgvector (IVFFlat), SQLAlchemy ORM |
-| Config | pydantic-settings (validated environment variables) |
-| Deployment | Docker, docker-compose, offline image bundling (PowerShell) |
-| Testing | pytest (9 test modules covering extraction, security, mirroring, and schema) |
+1. **Metadata & ODT parsing**: `MetadataLoader` indexes document-list spreadsheets across Korean, English, or abbreviated schemas (with positional fallback). `ODTParser` parses `content.xml` via `lxml` in document order, renders tables as Markdown, extracts case officer (`기안자`), department, and approval date from the final approval table, and computes a SHA-256 hash so unchanged records are skipped on re-runs.
+2. **Korean-aware chunking**: Splits recursively on Korean sentence endings (`다.`, `니다.`) at `1024` tokens (`128` overlap) while keeping every table intact as a single chunk. Uses a lightweight `1.5 tokens/Korean char` estimator so chunking stays decoupled from model tokenizer loading during offline/mock runs.
+3. **Rule-based permit extraction**: Runs 10+ extractors (collapsed-table patterns, Markdown key-value tables, narrative regexes) to populate 9 permit fields (`org_nm`, `ask_org_nm`, `addr`, `xtn`, period, fee, etc.) with per-field false-positive sanitizers and authority normalization.
+4. **HWP attachment & image extraction**: Collects sibling PDF/HWP attachments (`attachments`) and binary-parses `BinData` streams from legacy Korean HWP (OLE) files with magic-byte checks, zlib bounds, and decompression guards.
+5. **BGE-M3 indexing & hybrid search**: Stores `1024d` embeddings in pgvector with an `IVFFlat` cosine index (chosen for predictable memory usage and fast offline rebuilds on bounded archives; `HNSW` is preferable if scaling dynamically without reindexing). Queries use the BGE instruction prefix and switch to weighted vector + keyword hybrid search when proper-noun company/organization patterns are detected.
+6. **Mirror sync & air-gapped deployment**: `MirrorRepository` and `sync/` export `Vector(1024)` to `double precision[]` on plain PostgreSQL targets while never creating or dropping the target system's existing link table (enforced by tests). `scripts/build_onprem_bundle.ps1` bundles app, DB, and model snapshots into a single offline tar archive.
 
-## Project Layout
+## Security Hardening
 
-```
-├─ main.py                     # CLI entry point (run / init-db / search / stats / sync-to-mirror)
-├─ config/settings.py          # pydantic-based settings + validation
-├─ src/
-│  ├─ pipeline/processor.py    # DocumentPipeline — end-to-end orchestration
-│  ├─ parsers/odt_parser.py    # ODT parsing (body/tables/attachments/metadata)
-│  ├─ chunkers/semantic_chunker.py  # Korean-aware chunking
-│  ├─ embeddings/bge_embedder.py    # BGE-M3 embeddings (+ Mock)
-│  ├─ extractors/permit_field_extractor.py  # rule-based permit field extraction
-│  ├─ metadata/loader.py       # Excel/CSV document-list metadata mapping
-│  ├─ vectordb/
-│  │  ├─ models.py             # pgvector schema (documents/chunks/attachments/permits)
-│  │  ├─ repository.py         # upserts + vector/hybrid search
-│  │  └─ mirror_repository.py  # mirror repository for pgvector-less PostgreSQL
-│  ├─ quality/                 # date-consistency audit, log path masking
-│  └─ converters/              # HWP embedded image extraction (standalone preprocessing)
-├─ sync/sync_to_mirror.py      # lightweight standalone sync container (no embedding deps)
-├─ scripts/build_onprem_bundle.ps1  # air-gapped deployment bundle builder
-└─ tests/                      # pytest suite
-```
-
-## How the Pipeline Works
-
-### 1. Ingestion
-
-1. **Metadata loading** — reads the document-list Excel/CSV and indexes rows by doc_id.
-   Auto-detects three header schemas (Korean / English / abbreviated); falls back to
-   positional column mapping when headers are unrecognizable.
-2. **ODT parsing** — extracts paragraphs, tables, and lists from `content.xml` in
-   document order; tables become Markdown. Drafter, department, and approval date are
-   extracted from the final approval table using a two-stage strategy (table structure →
-   text patterns). Computes the file's SHA-256 hash.
-3. **Incremental check** — compares against the hash stored in the DB and skips
-   unchanged documents.
-4. **Chunking** — text is split recursively, preferring Korean sentence-ending
-   delimiters (default 1024 tokens with 128 overlap); each table becomes a single chunk.
-   Uses a custom token estimator (1.5 tokens per Korean character).
-5. **Permit extraction** — runs 10+ specialized extractors (collapsed-table patterns,
-   Markdown-table key-value pairs, narrative-sentence regexes) over the marker-annotated
-   full text. Per-field sanitizers reject false positives; issuing authorities are
-   normalized against a whitelist plus URL-domain mapping.
-6. **Embedding** — batch BGE-M3 embedding of chunks, with degenerate-embedding
-   validation (identical-vector detection).
-7. **Persistence** — upserts in the order `documents` → `permit_extractions` →
-   `document_chunks` → `attachments`. Documents update by doc_id; chunks/attachments are
-   replaced (delete-then-insert).
-
-Files are processed in parallel with a `ThreadPoolExecutor`; per-file errors are
-isolated so one bad file never aborts the batch.
-
-### 2. Search
-
-The query embedding uses the BGE-recommended instruction prefix. When a company or
-organization name is detected in the query (Korean particle stripping + suffix matching
-such as “산업/건설/시청”), the search automatically switches to vector+keyword hybrid;
-otherwise it runs pure cosine-similarity search.
-
-### 3. Mirror synchronization
-
-Copies results into an external system's database where pgvector cannot be installed.
-
-- Embeddings are converted from `Vector(1024)` to `double precision[]` so vanilla
-  PostgreSQL can store them
-- Permit rows are **upserted into the target system's existing link table**, which the
-  sync never creates or drops (deliberately excluded from `MANAGED_MIRROR_TABLES`,
-  guaranteed by tests)
-- Also runs as a lightweight standalone sync container (`sync/`) independent of the
-  pipeline image
-
-### 4. Air-gapped deployment
-
-For servers with no internet and no pip, `build_onprem_bundle.ps1` packages the app
-image, the pgvector DB image, and a BGE-M3 model snapshot into a single export bundle
-(including `docker-images.tar`). On the server, operation is just `docker load` +
-`docker run`, with incremental ingestion scheduled via cron + `flock`.
-
-## Security (Secure Coding)
-
-- **CWE-20** — range/format validation on every CLI argument and environment variable
-  (pydantic + manual checks)
-- **CWE-22** — input files/directories restricted to allowed roots (path-traversal
-  prevention)
-- **CWE-209/532** — absolute paths reduced to file names in logs/error messages; DB URL
-  passwords masked
-- **XXE / zip-bomb defense** — external entities, DTD, and network disabled in the XML
-  parser; 20 MB `content.xml` limit and 200× compression-ratio cap
-- **Supply-chain defense** — embedding model restricted to the `BAAI/bge-m3` whitelist or
-  existing local paths (no arbitrary remote downloads)
-- **SQL injection defense** — bound parameters, LIKE escaping, integer casting
+- **CWE-20 / CWE-22**: Strict validation on CLI arguments/env vars and root-bounded file path checks prevent traversal.
+- **CWE-209 / CWE-532**: Logs strip absolute paths to filenames and mask DB credentials.
+- **XXE & zip-bomb defense**: `lxml` disables external entities, DTDs, and network access; enforces `20 MB` `content.xml` and `200x` compression-ratio caps.
+- **Supply-chain & SQL safety**: Restricts model loading to `BAAI/bge-m3` or verified local paths; uses bound parameters and `LIKE` escaping.
 
 ## Getting Started
 
-### Reproduce the demo (three fictional documents included)
+### Reproduce the Demo (3 Fictional Permit Records Included)
 
 ```bash
 pip install -r requirements.txt
 
-# start a pgvector DB
+# Start pgvector DB
 docker run -d --name demo-pgvector -e POSTGRES_DB=vectordb -e POSTGRES_USER=postgres \
   -e POSTGRES_PASSWORD=demo -p 15499:5432 pgvector/pgvector:pg16
 
-# ingest the demo data, then search
+# Ingest demo data and run search
 export DATABASE_URL=postgresql://postgres:demo@localhost:15499/vectordb
 export METADATA_DOC_LIST=./demo_data/metadata
 python main.py run --init-db -d demo_data/docs
 python main.py search "항로 준설 협의" --top-k 3
 
-# extract embedded images from attached HWP files only (skip the vector pipeline)
+# Extract embedded images from attached HWP files only
 python main.py run -d demo_data/docs --extract-hwp-images --skip-pipeline
 ```
 
-### Basic commands
+### Standard CLI & Tests
 
 ```bash
-# initialize DB + full ingestion
-python main.py run --init-db
-
-# test without GPU/model (mock embedder)
-python main.py run --mock
-
-# incremental ingestion (changed hashes only)
-python main.py run
-
-# vector search
-python main.py search "공유수면 매립" --top-k 10
-
-# DB stats
-python main.py stats
-
-# mirror DB sync
-python main.py sync-to-mirror
+python main.py run --init-db       # full ingestion
+python main.py run --mock          # test without GPU/model weights
+python main.py run                 # SHA-256 incremental run
+python main.py stats               # DB statistics
+python main.py sync-to-mirror      # mirror DB sync
+pytest -q tests/                   # 9 test modules (CI verified)
 ```
 
-For Docker-based operation and air-gapped deployment, see [HOW_TO_RUN.md](HOW_TO_RUN.md),
-[ONPREM_DOCKER.md](ONPREM_DOCKER.md), and [MIRROR_SYNC.md](MIRROR_SYNC.md).
+For Docker operations and air-gapped deployment, see [HOW_TO_RUN.md](HOW_TO_RUN.md), [ONPREM_DOCKER.md](ONPREM_DOCKER.md), and [MIRROR_SYNC.md](MIRROR_SYNC.md).
 
-## Tests
+## Project Layout & License
 
-```bash
-pytest tests/
+```text
+├─ main.py / config/settings.py       # CLI entry point & pydantic validation
+├─ src/
+│  ├─ pipeline/processor.py           # DocumentPipeline orchestrator
+│  ├─ parsers/odt_parser.py           # ODT XML parsing & attachment discovery
+│  ├─ chunkers/semantic_chunker.py    # Korean-aware chunking
+│  ├─ embeddings/bge_embedder.py      # BGE-M3 + Mock embedder
+│  ├─ extractors/permit_field_extractor.py # 9-field rule extractor
+│  ├─ metadata/loader.py              # Excel/CSV metadata mapping
+│  ├─ vectordb/                       # pgvector & mirror PG repositories
+│  ├─ quality/ & converters/          # Audit checks, masking, HWP BinData extractor
+├─ sync/sync_to_mirror.py             # Lightweight standalone sync container
+├─ scripts/build_onprem_bundle.ps1    # Air-gapped bundle builder
+└─ tests/                             # 9 pytest modules (extractor, security, mirror policy, schema)
 ```
 
-- **9 test modules** covering permit-field extraction patterns and false-positive rejection
-- Secure coding (path validation, masking, model whitelist)
-- Mirror table management policy (existing link table never touched)
-- Drafter-name extraction filters, HWP image extraction, metadata-loader schema compatibility
+License: [MIT](LICENSE)

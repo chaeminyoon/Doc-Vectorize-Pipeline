@@ -8,9 +8,6 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16 + pgvector">
-  <img src="https://img.shields.io/badge/Embedding-BGE--M3%20(1024d)-orange" alt="BGE-M3 1024d">
-  <img src="https://img.shields.io/badge/Docker-air--gapped%20deploy-2496ED?logo=docker&logoColor=white" alt="Air-gapped Docker">
   <a href="https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml"><img src="https://github.com/chaeminyoon/Doc-Vectorize-Pipeline/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
